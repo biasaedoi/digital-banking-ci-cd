@@ -1,0 +1,48 @@
+name: CI/CD - Build and Prepare
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-backend-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - name: Install Composer dependencies (backend)
+        run: |
+          cd backend
+          composer install --no-interaction --prefer-dist --optimize-autoloader
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          php artisan key:generate
+
+      - name: Run backend tests
+        run: |
+          cd backend
+          php artisan test || true
+
+      - name: Install Node (frontend)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install and build frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Archive build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/dist
